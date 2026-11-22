@@ -217,16 +217,7 @@ export default function Home() {
                     ))}
                 </div>
 
-                {/* PRODUCT COUNT */}
-                <div className="mb-6 flex items-center justify-between border-b border-[#ded8cb] pb-4">
-                    <p className="text-sm text-gray-500">
-                        Showing{" "}
-                        <span className="font-semibold text-black">{visibleProducts.length}</span>{" "}
-                        of{" "}
-                        <span className="font-semibold text-black">{filteredProducts.length}</span>{" "}
-                        products
-                    </p>
-
+                <div className="mb-6 flex justify-end border-b border-[#ded8cb] pb-4">
                     <p className="hidden text-xs tracking-widest text-[#a58a56] sm:block">
                         PREMIUM COLLECTION
                     </p>

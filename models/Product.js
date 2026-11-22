@@ -20,6 +20,7 @@ const productSchema = new mongoose.Schema({
     price: { type: Number, required: true },
     category: { type: String, required: true },
     image: { type: String, required: true },
+    embedding: { type: [Number], default: [] }, // Store the embedding vector as an array of numbers
 }, { timestamps: true });
 
 // This prevents Mongoose from recompiling the model during Next.js hot reloads

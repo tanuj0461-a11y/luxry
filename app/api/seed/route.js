@@ -1,5 +1,20 @@
 import connectDB from "@/lib/db";
 import Product from "@/models/Product";
+import OpenAI from "openai";
+const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+
+// async function generateVectorEmbedding(text) {
+//     try {
+//         const response = await openai.embeddings.create({
+//             model: "text-embedding-3-small",
+//             input: text
+//         });
+//         return response.data[0].embedding;
+//     } catch (error) {
+//         console.error("Error generating vector embedding:", error);
+//         throw error;
+//     }
+// }
 
 // 50 Base Product Archetypes with Verified, Fast-Loading Matching Images (Unsplash CDN)
 const baseTemplates = [
