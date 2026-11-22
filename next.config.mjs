@@ -1,3 +1,23 @@
+// /** @type {import('next').NextConfig} */
+// const nextConfig = {
+//   /* config options here */
+//   experimental: {
+//     agentFeedback: true,
+//   },
+//   reactCompiler: true,
+//   turbopack: {
+//     rules: {
+//       "*.css": {
+//         loaders: ["@tailwindcss/turbopack"],
+//         as: "*.css",
+//       },
+//     },
+//   },
+// };
+
+// export default nextConfig;
+
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   /* config options here */
@@ -12,6 +32,14 @@ const nextConfig = {
         as: "*.css",
       },
     },
+  },
+  images: {
+    remotePatterns: [
+      {
+        protocol: "https",
+        hostname: "images.unsplash.com",
+      },
+    ],
   },
 };
 

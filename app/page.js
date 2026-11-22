@@ -1,8 +1,10 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import { useCart } from "@/components/CartProvider";
 
-// Product-specific image URLs (replace any entry with a direct Flipkart image URL if needed)
+// Optional overrides for specific product titles (falls back to product.image from DB)
 const productImages = {
     // FOOTWEAR
     "Blue Sneakers": "https://images.unsplash.com/photo-1542291026-7eec264c27ff?auto=format&fit=crop&w=800&q=80",
@@ -55,10 +57,14 @@ const productImages = {
     "Premium Wrist Band": "https://images.unsplash.com/photo-1611591437281-460bfbe1220a?auto=format&fit=crop&w=800&q=80",
 };
 
+const PAGE_SIZE = 24;
+
 export default function Home() {
+    const { addToCart } = useCart();
     const [products, setProducts] = useState([]);
     const [search, setSearch] = useState("");
     const [category, setCategory] = useState("All");
+    const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
 
@@ -111,39 +117,12 @@ export default function Home() {
         });
     }, [products, search, category]);
 
+    const visibleProducts = useMemo(() => {
+        return filteredProducts.slice(0, visibleCount);
+    }, [filteredProducts, visibleCount]);
+
     return (
         <main className="min-h-screen bg-[#f8f7f4] text-[#171717]">
-            {/* NAVBAR */}
-            <nav className="sticky top-0 z-50 border-b border-[#d6c8a5]/30 bg-[#111111] text-white">
-                <div className="mx-auto flex max-w-7xl items-center justify-between px-5 py-5 md:px-10">
-                    <a
-                        href="/"
-                        className="font-serif text-2xl font-bold tracking-[0.18em] text-[#d6b878]"
-                    >
-                        Luxury
-                    </a>
-
-                    <div className="hidden items-center gap-8 text-sm text-gray-300 md:flex">
-                        <a href="#" className="transition hover:text-[#d6b878]">
-                            Home
-                        </a>
-                        <a href="#collection" className="transition hover:text-[#d6b878]">
-                            Collection
-                        </a>
-                        <a href="#about" className="transition hover:text-[#d6b878]">
-                            About
-                        </a>
-                    </div>
-
-                    <a
-                        href="#collection"
-                        className="border border-[#d6b878] px-5 py-2 text-xs tracking-widest text-[#d6b878] transition hover:bg-[#d6b878] hover:text-black"
-                    >
-                        EXPLORE
-                    </a>
-                </div>
-            </nav>
-
             {/* HERO SECTION */}
             <section className="relative overflow-hidden bg-[#171717] px-5 py-24 text-center text-white md:py-32">
                 <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,_rgba(190,155,91,0.14),_transparent_65%)]" />
@@ -195,14 +174,20 @@ export default function Home() {
                             type="text"
                             placeholder="Search products by name or description..."
                             value={search}
-                            onChange={(e) => setSearch(e.target.value)}
+                            onChange={(e) => {
+                                setSearch(e.target.value);
+                                setVisibleCount(PAGE_SIZE);
+                            }}
                             className="w-full bg-transparent text-sm text-gray-800 outline-none placeholder:text-gray-400"
                         />
 
                         {search && (
                             <button
                                 type="button"
-                                onClick={() => setSearch("")}
+                                onClick={() => {
+                                    setSearch("");
+                                    setVisibleCount(PAGE_SIZE);
+                                }}
                                 className="ml-3 cursor-pointer text-sm text-gray-500 hover:text-black"
                             >
                                 ✕
@@ -217,7 +202,10 @@ export default function Home() {
                         <button
                             type="button"
                             key={item}
-                            onClick={() => setCategory(item)}
+                            onClick={() => {
+                                setCategory(item);
+                                setVisibleCount(PAGE_SIZE);
+                            }}
                             className={`cursor-pointer border px-5 py-2.5 text-xs tracking-wider transition ${
                                 category === item
                                     ? "border-[#171717] bg-[#171717] text-[#d6b878]"
@@ -233,6 +221,8 @@ export default function Home() {
                 <div className="mb-6 flex items-center justify-between border-b border-[#ded8cb] pb-4">
                     <p className="text-sm text-gray-500">
                         Showing{" "}
+                        <span className="font-semibold text-black">{visibleProducts.length}</span>{" "}
+                        of{" "}
                         <span className="font-semibold text-black">{filteredProducts.length}</span>{" "}
                         products
                     </p>
@@ -263,65 +253,87 @@ export default function Home() {
                 )}
 
                 {/* PRODUCT GRID */}
-                {!loading && !error && filteredProducts.length > 0 && (
-                    <div className="grid grid-cols-1 gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-                        {filteredProducts.map((product) => (
-                            <div
-                                key={product._id}
-                                className="group overflow-hidden border border-[#e9e4da] bg-white transition duration-300 hover:-translate-y-1 hover:border-[#c2a56d] hover:shadow-xl"
-                            >
-                                {/* PRODUCT IMAGE WITH POINTER CURSOR */}
+                {!loading && !error && visibleProducts.length > 0 && (
+                    <>
+                        <div className="grid grid-cols-1 gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                            {visibleProducts.map((product) => (
                                 <div
-                                    onClick={() => alert(`${product.title} selected!`)}
-                                    className="relative h-64 cursor-pointer overflow-hidden bg-[#efede8]"
+                                    key={product._id}
+                                    className="group overflow-hidden border border-[#e9e4da] bg-white transition duration-300 hover:-translate-y-1 hover:border-[#c2a56d] hover:shadow-xl"
                                 >
-                                    <img
-                                        src={
-                                            productImages[product.title] ||
-                                            product.image ||
-                                            "/placeholder.png"
-                                        }
-                                        alt={product.title}
-                                        loading="lazy"
-                                        onError={(e) => {
-                                            e.currentTarget.onerror = null;
-                                            e.currentTarget.src = "/placeholder.png";
-                                        }}
-                                        className="h-full w-full cursor-pointer object-cover transition duration-700 group-hover:scale-110"
-                                    />
+                                    {/* PRODUCT IMAGE */}
+                                    <Link
+                                        href={`/products/${product._id}`}
+                                        className="relative block h-64 cursor-pointer overflow-hidden bg-[#efede8]"
+                                    >
+                                        <img
+                                            src={
+                                                productImages[product.title] ||
+                                                product.image ||
+                                                "/placeholder.png"
+                                            }
+                                            alt={product.title}
+                                            loading="lazy"
+                                            onError={(e) => {
+                                                e.currentTarget.onerror = null;
+                                                e.currentTarget.src = "/placeholder.png";
+                                            }}
+                                            className="h-full w-full object-cover transition duration-700 group-hover:scale-110"
+                                        />
 
-                                    <span className="absolute left-3 top-3 bg-[#171717] px-3 py-1.5 text-[10px] tracking-widest text-[#d6b878]">
-                                        {product.category}
-                                    </span>
-                                </div>
+                                        <span className="absolute left-3 top-3 bg-[#171717] px-3 py-1.5 text-[10px] tracking-widest text-[#d6b878]">
+                                            {product.category}
+                                        </span>
+                                    </Link>
 
-                                {/* PRODUCT DETAILS */}
-                                <div className="p-5">
-                                    <h3 className="font-serif text-xl transition group-hover:text-[#a58a56]">
-                                        {product.title}
-                                    </h3>
+                                    {/* PRODUCT DETAILS */}
+                                    <div className="p-5">
+                                        <h3 className="font-serif text-xl transition group-hover:text-[#a58a56]">
+                                            {product.title}
+                                        </h3>
 
-                                    <p className="mt-2 min-h-[42px] text-xs leading-6 text-gray-500">
-                                        {product.description}
-                                    </p>
-
-                                    <div className="mt-5 flex items-center justify-between border-t border-[#eee9df] pt-4">
-                                        <p className="font-serif text-xl font-semibold text-[#9b7b43]">
-                                            ${Number(product.price).toFixed(2)}
+                                        <p className="mt-2 min-h-[42px] text-xs leading-6 text-gray-500">
+                                            {product.description}
                                         </p>
 
-                                        <button
-                                            type="button"
-                                            onClick={() => alert(`${product.title} selected!`)}
-                                            className="cursor-pointer border border-[#171717] px-4 py-2 text-[10px] tracking-widest transition hover:bg-[#171717] hover:text-[#d6b878]"
-                                        >
-                                            VIEW ITEM
-                                        </button>
+                                        <div className="mt-5 flex items-center justify-between gap-3 border-t border-[#eee9df] pt-4">
+                                            <p className="font-serif text-xl font-semibold text-[#9b7b43]">
+                                                ${Number(product.price).toFixed(2)}
+                                            </p>
+
+                                            <Link
+                                                href={`/products/${product._id}`}
+                                                className="cursor-pointer border border-[#171717] px-3 py-2 text-center text-[10px] tracking-widest transition hover:bg-[#171717] hover:text-[#d6b878]"
+                                            >
+                                                VIEW ITEM
+                                            </Link>
+                                            <button
+                                                type="button"
+                                                onClick={() => addToCart(product)}
+                                                className="cursor-pointer bg-[#171717] px-3 py-2 text-[10px] tracking-widest text-[#d6b878] transition hover:bg-[#9b7b43] hover:text-white"
+                                            >
+                                                ADD
+                                            </button>
+                                        </div>
                                     </div>
                                 </div>
+                            ))}
+                        </div>
+
+                        {/* LOAD MORE BUTTON */}
+                        {visibleCount < filteredProducts.length && (
+                            <div className="mt-14 text-center">
+                                <button
+                                    type="button"
+                                    onClick={() => setVisibleCount((prev) => prev + PAGE_SIZE)}
+                                    className="cursor-pointer border border-[#171717] bg-[#171717] px-9 py-4 text-xs font-semibold tracking-[0.2em] text-[#d6b878] transition hover:bg-transparent hover:text-[#171717]"
+                                >
+                                    LOAD MORE PRODUCTS 
+                                    {/* ({filteredProducts.length - visibleCount} REMAINING) */}
+                                </button>
                             </div>
-                        ))}
-                    </div>
+                        )}
+                    </>
                 )}
 
                 {/* NO PRODUCTS */}
@@ -338,6 +350,7 @@ export default function Home() {
                             onClick={() => {
                                 setSearch("");
                                 setCategory("All");
+                                setVisibleCount(PAGE_SIZE);
                             }}
                             className="mt-6 cursor-pointer bg-[#171717] px-7 py-3 text-xs tracking-widest text-[#d6b878] hover:bg-[#9b7b43]"
                         >
