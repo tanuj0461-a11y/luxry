@@ -1,24 +1,41 @@
+
+
 "use client";
 
 import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
 import { useCart } from "@/components/CartProvider";
 
 export default function SiteHeader() {
     const { itemCount } = useCart();
+    const pathname = usePathname();
+    const router = useRouter();
+
+    const handleSearchIconClick = () => {
+        if (pathname === "/") {
+            window.dispatchEvent(new CustomEvent("luxury:focus-search"));
+            const el = document.getElementById("page-search-box");
+            el?.scrollIntoView({ behavior: "smooth", block: "center" });
+            el?.focus();
+            return;
+        }
+
+        router.push("/?focusSearch=1#page-search-box");
+    };
 
     return (
         <header className="sticky top-0 z-50 border-b border-[#d6c8a5]/30 bg-[#111111] text-white">
-            <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-3 py-4 sm:gap-5 sm:px-5 sm:py-5 md:px-10">
+            <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-3 py-4 sm:flex-nowrap sm:gap-5 sm:px-5 sm:py-5 md:px-10">
                 <Link
                     href="/"
-                    className="shrink-0 font-serif text-xl font-bold tracking-[0.18em] text-[#d6b878] sm:text-2xl"
+                    className="w-full shrink-0 text-center font-serif text-xl font-bold tracking-[0.18em] text-[#d6b878] sm:w-auto sm:text-left sm:text-2xl"
                 >
                     Luxury
                 </Link>
 
                 <nav
                     aria-label="Main navigation"
-                    className="ml-auto flex shrink-0 items-center gap-1.5 whitespace-nowrap text-[9px] text-gray-300 sm:gap-5 sm:text-xs md:text-sm"
+                    className="flex w-full shrink-0 items-center justify-between gap-1.5 whitespace-nowrap text-[9px] text-gray-300 sm:ml-auto sm:w-auto sm:justify-start sm:gap-5 sm:text-xs md:text-sm"
                 >
                     <Link href="/" className="transition hover:text-[#d6b878]">
                         Home
@@ -35,6 +52,14 @@ export default function SiteHeader() {
                     >
                         SIGN IN
                     </Link>
+                    <button
+                        type="button"
+                        aria-label="Focus search bar"
+                        onClick={handleSearchIconClick}
+                        className="cursor-pointer text-lg text-[#d6b878] transition hover:text-white"
+                    >
+                        ⌕
+                    </button>
                     <Link
                         href="/cart"
                         aria-label={`Shopping cart, ${itemCount} items`}

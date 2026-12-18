@@ -1,6 +1,7 @@
+// -----------------------------------------------------------------------------------------
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useCart } from "@/components/CartProvider";
 
@@ -61,14 +62,54 @@ const PAGE_SIZE = 24;
 
 export default function Home() {
     const { addToCart } = useCart();
-    const [products, setProducts] = useState([]);
+    const [allProducts, setAllProducts] = useState([]);
+    const [aiResults, setAiResults] = useState(null);
     const [search, setSearch] = useState("");
     const [category, setCategory] = useState("All");
     const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
     const [loading, setLoading] = useState(true);
+    const [isSearching, setIsSearching] = useState(false);
     const [error, setError] = useState("");
+    const searchInputRef = useRef(null);
+    const productsGridRef = useRef(null);
+    const wasSearchingRef = useRef(false);
 
-    // Fetch products from MongoDB API
+    // Keep page search in sync with navbar search, focus event, and initial URL query
+    useEffect(() => {
+        const params = new URLSearchParams(window.location.search);
+        const initialQuery = params.get("q") || "";
+        const shouldFocus = params.get("focusSearch") === "1";
+
+        const initialQueryTimer = window.setTimeout(() => {
+            if (initialQuery) {
+                setSearch(initialQuery);
+            }
+            if (shouldFocus) {
+                searchInputRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+                searchInputRef.current?.focus();
+            }
+        }, 0);
+
+        const handleSearch = (event) => {
+            setSearch(event.detail?.query || "");
+            setVisibleCount(PAGE_SIZE);
+        };
+
+        const handleFocusSearch = () => {
+            searchInputRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+            searchInputRef.current?.focus();
+        };
+
+        window.addEventListener("luxury:search", handleSearch);
+        window.addEventListener("luxury:focus-search", handleFocusSearch);
+        return () => {
+            window.clearTimeout(initialQueryTimer);
+            window.removeEventListener("luxury:search", handleSearch);
+            window.removeEventListener("luxury:focus-search", handleFocusSearch);
+        };
+    }, []);
+
+    // Fetch all initial products from MongoDB API
     useEffect(() => {
         const fetchProducts = async () => {
             try {
@@ -84,7 +125,7 @@ export default function Home() {
                     throw new Error(data.message || "Unable to load products");
                 }
 
-                setProducts(data.products || []);
+                setAllProducts(data.products || []);
             } catch (err) {
                 console.error("Error fetching products:", err);
                 setError(err.message);
@@ -96,26 +137,87 @@ export default function Home() {
         fetchProducts();
     }, []);
 
-    // Get unique categories
+    // Debounced AI Semantic Search (/api/ai-search)
+    useEffect(() => {
+        const trimmed = search.trim();
+
+        if (!trimmed) {
+            setAiResults(null);
+            setIsSearching(false);
+            return;
+        }
+
+        setIsSearching(true);
+
+        const timer = setTimeout(async () => {
+            try {
+                const res = await fetch("/api/ai-search", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ query: trimmed }),
+                });
+
+                if (!res.ok) {
+                    throw new Error("AI search request failed");
+                }
+
+                const data = await res.json();
+                if (Array.isArray(data)) {
+                    setAiResults(data);
+                }
+            } catch (err) {
+                console.error("AI search error:", err);
+                setAiResults([]);
+            } finally {
+                setIsSearching(false);
+            }
+        }, 500);
+
+        return () => clearTimeout(timer);
+    }, [search]);
+
+    useEffect(() => {
+        const wasSearching = wasSearchingRef.current;
+
+        if (wasSearching && !isSearching && search.trim()) {
+            requestAnimationFrame(() => {
+                productsGridRef.current?.scrollIntoView({
+                    behavior: "smooth",
+                    block: "start",
+                });
+            });
+        }
+
+        wasSearchingRef.current = isSearching;
+    }, [isSearching, search]);
+
+    // Get unique categories from all products
     const categories = useMemo(() => {
-        return ["All", ...new Set(products.map((product) => product.category).filter(Boolean))];
-    }, [products]);
+        return ["All", ...new Set(allProducts.map((product) => product.category).filter(Boolean))];
+    }, [allProducts]);
 
     // Search and filter products
     const filteredProducts = useMemo(() => {
         const query = search.trim().toLowerCase();
 
-        return products.filter((product) => {
-            const matchesSearch =
-                !query ||
+        if (!query) {
+            return allProducts.filter((product) => {
+                return category === "All" || product.category === category;
+            });
+        }
+
+        const sourceProducts = aiResults !== null ? aiResults : allProducts;
+
+        return sourceProducts.filter((product) => {
+            const matchesCategory = category === "All" || product.category === category;
+            const matchesFallback =
+                aiResults !== null ||
                 (product.title || "").toLowerCase().includes(query) ||
                 (product.description || "").toLowerCase().includes(query);
 
-            const matchesCategory = category === "All" || product.category === category;
-
-            return matchesSearch && matchesCategory;
+            return matchesCategory && matchesFallback;
         });
-    }, [products, search, category]);
+    }, [allProducts, aiResults, search, category]);
 
     const visibleProducts = useMemo(() => {
         return filteredProducts.slice(0, visibleCount);
@@ -132,7 +234,7 @@ export default function Home() {
                         THE ART OF ELEGANCE
                     </p>
 
-                    <h1 className="font-serif text-5xl leading-tight md:text-7xl">
+                    <h1 className="font-serif text-[2.25rem] leading-tight sm:text-5xl md:text-7xl">
                         Discover the
                         <span className="block italic text-[#d6b878]">Extraordinary.</span>
                     </h1>
@@ -166,11 +268,13 @@ export default function Home() {
                 </div>
 
                 {/* SEARCH BAR */}
-                <div className="mx-auto mb-8 max-w-2xl">
+                <div className="mx-auto mb-8 max-w-2xl scroll-mt-28">
                     <div className="flex items-center border border-[#ded8cb] bg-white px-5 py-4 shadow-sm transition focus-within:border-[#b99a60]">
                         <span className="mr-3 text-xl text-[#a58a56]">⌕</span>
 
                         <input
+                            ref={searchInputRef}
+                            id="page-search-box"
                             type="text"
                             placeholder="Search products by name or description..."
                             value={search}
@@ -178,7 +282,7 @@ export default function Home() {
                                 setSearch(e.target.value);
                                 setVisibleCount(PAGE_SIZE);
                             }}
-                            className="w-full bg-transparent text-sm text-gray-800 outline-none placeholder:text-gray-400"
+                            className="min-w-0 w-full bg-transparent text-sm text-gray-800 outline-none placeholder:text-gray-400"
                         />
 
                         {search && (
@@ -186,6 +290,7 @@ export default function Home() {
                                 type="button"
                                 onClick={() => {
                                     setSearch("");
+                                    setAiResults(null);
                                     setVisibleCount(PAGE_SIZE);
                                 }}
                                 className="ml-3 cursor-pointer text-sm text-gray-500 hover:text-black"
@@ -194,6 +299,12 @@ export default function Home() {
                             </button>
                         )}
                     </div>
+
+                    {isSearching && (
+                        <p className="mt-2 text-center text-xs tracking-wider text-[#a58a56]">
+                            Searching with AI...
+                        </p>
+                    )}
                 </div>
 
                 {/* CATEGORY FILTER */}
@@ -245,7 +356,7 @@ export default function Home() {
 
                 {/* PRODUCT GRID */}
                 {!loading && !error && visibleProducts.length > 0 && (
-                    <>
+                    <div id="products-grid" ref={productsGridRef} className="scroll-mt-28">
                         <div className="grid grid-cols-1 gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
                             {visibleProducts.map((product) => (
                                 <div
@@ -271,10 +382,6 @@ export default function Home() {
                                             }}
                                             className="h-full w-full object-cover transition duration-700 group-hover:scale-110"
                                         />
-
-                                        <span className="absolute left-3 top-3 bg-[#171717] px-3 py-1.5 text-[10px] tracking-widest text-[#d6b878]">
-                                            {product.category}
-                                        </span>
                                     </Link>
 
                                     {/* PRODUCT DETAILS */}
@@ -319,12 +426,11 @@ export default function Home() {
                                     onClick={() => setVisibleCount((prev) => prev + PAGE_SIZE)}
                                     className="cursor-pointer border border-[#171717] bg-[#171717] px-9 py-4 text-xs font-semibold tracking-[0.2em] text-[#d6b878] transition hover:bg-transparent hover:text-[#171717]"
                                 >
-                                    LOAD MORE PRODUCTS 
-                                    {/* ({filteredProducts.length - visibleCount} REMAINING) */}
+                                    LOAD MORE PRODUCTS
                                 </button>
                             </div>
                         )}
-                    </>
+                    </div>
                 )}
 
                 {/* NO PRODUCTS */}
@@ -340,6 +446,7 @@ export default function Home() {
                             type="button"
                             onClick={() => {
                                 setSearch("");
+                                setAiResults(null);
                                 setCategory("All");
                                 setVisibleCount(PAGE_SIZE);
                             }}

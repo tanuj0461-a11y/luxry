@@ -33,10 +33,10 @@ export default function CartPage() {
                     <div className="mt-10 grid gap-8 lg:grid-cols-[1fr_320px]">
                         <div className="divide-y divide-[#e9e4da] border-y border-[#e9e4da] bg-white px-5">
                             {items.map((item) => (
-                                <article key={item._id} className="flex gap-5 py-5">
+                                <article key={item._id} className="flex flex-col gap-5 py-5 sm:flex-row">
                                     <Link
                                         href={`/products/${item._id}`}
-                                        className="h-28 w-24 shrink-0 overflow-hidden bg-[#efede8] md:h-36 md:w-32"
+                                        className="h-48 w-full shrink-0 overflow-hidden bg-[#efede8] sm:h-36 sm:w-32"
                                     >
                                         <img
                                             src={item.image || "/placeholder.png"}
